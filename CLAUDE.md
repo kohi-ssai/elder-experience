@@ -48,6 +48,11 @@ object in `assets/js/guide.js` (shared) — update that text whenever an experie
   비교해 보여준다. 단계는 색 종류·버튼 섞기·방해 자막으로만 조절(시간 제한·가짜 지연 없음).
   탭 전환 시 `runId`로 진행 중 타이머를 무효화한다.
 
+Fonts (Noto Sans KR, JetBrains Mono) are self-hosted: `assets/css/fonts.css` + `assets/fonts/*.woff2`
+(unicode-range slices, so only needed glyph slices download). Every page links `fonts.css`; never add external
+CDN links (Google Fonts etc.). GitHub Pages deploys only `*.html` + `assets/` (`.github/workflows/pages.yml`) —
+new top-level pages/folders must be added to that copy step, and `CLAUDE.md` is deliberately not published.
+
 Shared design tokens live in `assets/css/theme.css`. Pages are IIFE-scoped;
 any function referenced from an inline `onclick` must be explicitly exported
 via `window.fnName = fnName`.
