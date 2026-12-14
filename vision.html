@@ -1174,6 +1174,27 @@
   const permOverlay = document.getElementById('permOverlay');
   const btnStart = document.getElementById('btnStart');
   const permErr = document.getElementById('permErr');
+  let camStream = null;
+  let camWanted = false;   // 사용자가 한 번이라도 카메라를 시작했는지
+  function camErrMsg(err){
+    const n = err && err.name;
+    if(n==='NotAllowedError' || n==='SecurityError' || n==='PermissionDeniedError')
+      return '카메라 접근이 거부되었어요. 브라우저 설정에서 카메라 권한을 허용한 뒤 다시 시도해주세요.';
+    if(n==='NotFoundError' || n==='DevicesNotFoundError')
+      return '카메라를 찾을 수 없어요. 카메라가 있는 기기인지, 연결되어 있는지 확인해주세요.';
+    if(n==='NotReadableError' || n==='TrackStartError' || n==='AbortError')
+      return '카메라를 사용할 수 없어요. 다른 앱이나 다른 탭에서 카메라를 쓰고 있다면 종료한 뒤 다시 시도해주세요.';
+    if(n==='OverconstrainedError' || n==='ConstraintNotSatisfiedError')
+      return '이 기기의 카메라가 요청한 설정을 지원하지 않아요. 다시 시도해주세요.';
+    return '카메라를 시작하지 못했어요. 잠시 후 다시 시도해주세요.';
+  }
+  function stopCamera(){
+    if(camStream){
+      camStream.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){} });
+      camStream = null;
+    }
+    [videoNormal,videoSim,videoGhost,videoGhost2,videoBloom].forEach(v=>{ v.srcObject = null; });
+  }
   async function startCamera(){
     permErr.textContent='';
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -1181,20 +1202,36 @@
       return;
     }
     try{
+      stopCamera();
       const stream = await navigator.mediaDevices.getUserMedia({
         video:{ facingMode:{ ideal:'environment' }, width:{ideal:1280}, height:{ideal:720} }, audio:false
       });
+      if(document.hidden){ stream.getTracks().forEach(t=>t.stop()); return; }
+      camStream = stream;
+      camWanted = true;
       videoNormal.srcObject = stream;
       videoSim.srcObject = stream;
       videoGhost.srcObject = stream;
       videoGhost2.srcObject = stream;
       videoBloom.srcObject = stream;
+      [videoNormal,videoSim,videoGhost,videoGhost2,videoBloom].forEach(v=>{ const p=v.play&&v.play(); if(p&&p.catch) p.catch(()=>{}); });
       permOverlay.style.display='none';
       render();
     }catch(err){
-      permErr.textContent = '카메라 접근이 거부되었어요. 브라우저 설정에서 카메라 권한을 허용한 뒤 다시 시도해주세요.';
+      permErr.textContent = camErrMsg(err);
     }
   }
+  // 탭을 숨기거나 페이지를 떠나면 카메라를 끄고, 돌아오면 다시 켠다(실패하면 시작 안내 화면으로).
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden){
+      stopCamera();
+    }else if(camWanted && !camStream){
+      startCamera().then(()=>{
+        if(!camStream){ permOverlay.style.display=''; }
+      });
+    }
+  });
+  window.addEventListener('pagehide', stopCamera);
   btnStart.addEventListener('click', startCamera);
 
   render();
